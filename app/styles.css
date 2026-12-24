@@ -1,14 +1,19 @@
 :root {
   color-scheme: dark;
-  --pine-dark: #10261f;
-  --pine: #1e4637;
+  --pine-dark: #102a23;
+  --pine: #21513e;
+  --pine-mid: #2b6049;
+  --pine-shadow: #0d221c;
   --cranberry: #9d2c38;
   --ivory: #fffaf1;
   --ink: #182c24;
   --muted: #526052;
-  --gold: #f5d391;
-  --light-green: #dceadf;
-  --line: #e8dcc5;
+  --gold: #f4d69a;
+  --light-green: #dbeade;
+  --pale-green: #edf5ee;
+  --line: #e5dcc6;
+  --green-wash: linear-gradient(120deg, var(--pale-green), var(--light-green));
+  --pine-gradient: linear-gradient(125deg, var(--pine-dark), var(--pine) 62%, var(--pine-mid));
   --font-ui: "Noto Sans Thai Variable", "Noto Sans Thai", Tahoma, sans-serif;
 }
 
@@ -19,7 +24,8 @@ body {
   min-height: 100dvh;
   color: var(--ivory);
   font: 16px/1.55 var(--font-ui);
-  background: radial-gradient(ellipse at 80% 7%, #234333 0, transparent 44%), var(--pine-dark);
+  background: radial-gradient(ellipse at 90% 0%, #38725755, transparent 38rem),
+    linear-gradient(155deg, var(--pine) 0, var(--pine-dark) 26rem, var(--pine-shadow) 100%);
 }
 h1, h2, h3, p { margin: 0; }
 h1, h2, h3 { line-height: 1.25; }
@@ -65,7 +71,7 @@ svg { flex-shrink: 0; vertical-align: middle; }
 .brand-mark img { display: block; width: 100%; height: 100%; object-fit: contain; }
 .brand strong { font-size: .98rem; line-height: 1.2; }
 .topbar nav a { min-height: 44px; padding: 8px 12px; color: var(--pine); border-radius: 8px; font-weight: 650; }
-.topbar nav a[aria-current="page"] { background: var(--light-green); color: var(--pine-dark); }
+.topbar nav a[aria-current="page"] { background: var(--green-wash); color: var(--pine-dark); }
 .shell { max-width: 1180px; margin: auto; padding: 32px 24px 70px; }
 
 .login-layout { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, .9fr); gap: 22px; margin-block: 22px; }
@@ -73,9 +79,9 @@ svg { flex-shrink: 0; vertical-align: middle; }
   isolation: isolate;
   overflow: hidden;
   position: relative;
-  border: 1px solid #f5d39152;
+  border: 1px solid rgb(244 214 154 / 34%);
   border-radius: 20px;
-  background: linear-gradient(120deg, #11362a, #244d38);
+  background: var(--pine-gradient);
 }
 .hero {
   display: flex;
@@ -106,7 +112,7 @@ svg { flex-shrink: 0; vertical-align: middle; }
 }
 .stage {
   position: absolute; inset: 0; z-index: -1; pointer-events: none;
-  background: radial-gradient(ellipse at 95% 0%, #f5d39133, transparent 65%);
+  background: radial-gradient(ellipse at 100% 0%, rgb(244 214 154 / 20%), transparent 62%);
 }
 .glint { position: absolute; color: var(--gold); opacity: .47; }
 .glint.one { top: 19%; right: 9%; font-size: 1.7rem; }
@@ -165,8 +171,8 @@ svg { flex-shrink: 0; vertical-align: middle; }
   font-weight: 700;
   text-align: center;
 }
-.primary { color: #fff; background: var(--cranberry); }
-.secondary { color: #224536; border-color: #bfcfc2; background: #edf3eb; }
+.primary { color: #fff; background: linear-gradient(120deg, var(--pine), var(--pine-mid)); }
+.secondary { color: var(--pine); border-color: #bfcfc2; background: var(--pale-green); }
 .danger { color: #8c2833; border-color: #e3b6b5; background: #fbe7e3; }
 .primary:hover:not(:disabled), .danger:hover:not(:disabled), .secondary:hover:not(.disabled) { filter: brightness(.94); }
 .note, .privacy, .notice {
@@ -175,11 +181,11 @@ svg { flex-shrink: 0; vertical-align: middle; }
   border-radius: 10px;
 }
 .note { background: #f5eddb; color: #5d563f; font-size: .91rem; }
-.privacy { background: #244537; color: var(--ivory); margin-top: 14px; padding: 13px 16px; }
+.privacy { background: var(--pine); color: var(--ivory); margin-top: 14px; padding: 13px 16px; }
 .privacy svg, .note svg { margin-top: 2px; }
 .notice { margin-block: 12px; background: #f6edd7; color: #543d19; }
 .notice.error { background: #fbe7e3; color: #862b36; }
-.notice.success { background: #e6faf1; color: #1b6348; }
+.notice.success { background: var(--green-wash); color: var(--pine); }
 .login-card .notice { margin: 0; }
 .account { justify-content: space-between; gap: 12px; margin-bottom: 12px; color: var(--light-green); }
 .account span { min-width: 0; overflow-wrap: anywhere; }
@@ -233,7 +239,7 @@ svg { flex-shrink: 0; vertical-align: middle; }
 .score-picker select { min-height: 44px; max-width: 100%; }
 .live-total {
   display: grid; justify-items: center; flex: none; gap: 2px; padding: 9px 14px;
-  min-width: 106px; border-radius: 14px; color: #fff; border: 1px solid #ffe6b961; background: #112c21ad;
+  min-width: 106px; border-radius: 14px; color: #fff; border: 1px solid rgb(244 214 154 / 38%); background: rgb(13 34 28 / 66%);
 }
 .live-total strong { font-size: clamp(1.35rem, 4vw, 2.4rem); line-height: 1.15; }
 .live-total span { color: var(--light-green); font-size: .82rem; }
@@ -243,14 +249,15 @@ svg { flex-shrink: 0; vertical-align: middle; }
 .score-section h2 { margin-bottom: 12px; }
 .ranking, .admin-card-grid { list-style: none; margin: 0; padding: 0; }
 .ranking { display: grid; gap: 8px; }
-.ranking-row { display: grid; grid-template-columns: 34px 52px minmax(0, 1fr) auto; align-items: center; gap: 12px; padding: 10px; border-radius: 12px; }
+.ranking-row { display: grid; grid-template-columns: 34px 52px minmax(0, 1fr) auto; align-items: center; gap: 12px; padding: 10px; border-radius: 12px;
+  background: linear-gradient(110deg, var(--ivory) 0%, var(--ivory) 55%, var(--pale-green) 100%); }
 .ranking-row .portrait { border-radius: 10px; }
 .ranking-row .portrait span { font-size: 1rem; }
-.rank { border-radius: 8px; padding-block: 5px; text-align: center; background: #e7eee5; color: #3c5748; font-weight: 800; }
-.rank[data-rank="1"] { background: #f5dfaa; color: #604417; }
-.meter { margin-top: 6px; height: 6px; background: #e8e9dc; border-radius: 8px; overflow: hidden; }
-.meter span { display: block; height: 100%; background: var(--pine); border-radius: 8px; }
-.score-count { text-align: end; color: #8e303b; }
+.rank { border-radius: 8px; padding-block: 5px; text-align: center; background: var(--light-green); color: var(--pine); font-weight: 800; }
+.rank[data-rank="1"] { background: var(--gold); color: #604417; }
+.meter { margin-top: 6px; height: 6px; background: var(--light-green); border-radius: 8px; overflow: hidden; }
+.meter span { display: block; height: 100%; background: linear-gradient(90deg, var(--pine), #568164); border-radius: 8px; }
+.score-count { text-align: end; color: var(--pine); }
 .score-count strong, .score-count small { display: block; }
 .score-count strong { font-size: 1.35rem; line-height: 1; font-variant-numeric: tabular-nums; }
 
