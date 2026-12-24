@@ -326,6 +326,48 @@ test("two-round voting API, privacy rewrite, and Docker PostgreSQL 18", async (t
     assert.equal((await round(admin, 2)).total, previous.total);
   });
 
+  await t.test("organizer can delete a voting card with votes and the remaining cards keep consecutive display numbers", async (scenario) => {
+    const previous = await round(admin, 2);
+    const createdIds = [];
+    scenario.after(async () => {
+      for (const id of createdIds) await clearVotes(id);
+      await db.query("DELETE FROM question WHERE qid = ANY($1::integer[])", [createdIds]);
+    });
+    async function createCard(name) {
+      const result = await post(admin, "admin/rounds", { name, description: "เลือกเพื่อนร่วมงานหนึ่งคน" });
+      assert.equal(result.status, 201, JSON.stringify(result.body));
+      createdIds.push(result.body.id);
+      return result.body;
+    }
+    const first = await createCard("กิจกรรมที่จะลบ");
+    const next = await createCard("กิจกรรมถัดไป");
+    const remove = (api, selected) => post(api, "admin/round", {
+      roundId: selected.id, action: "delete", revision: selected.revision,
+    });
+    const waiting = await round(admin, first.id);
+    assert.equal((await change(first.id, "open")).status, 201);
+    const ballot = (await guest("voting")).body.ballot;
+    assert.equal((await vote(guest, first.id, ballot.opening, 2)).status, 201);
+    assert.equal((await db.query("SELECT cast_vote(4, $1, 2, $2) AS result", [first.id, ballot.opening]))
+      .rows[0].result, "ACCEPTED");
+    const open = await round(admin, first.id);
+    assert.equal(open.total, 2);
+    assert.equal((await remove(await login(2), open)).status, 403);
+    assert.equal((await remove(admin, waiting)).body.code, "ROUND_CHANGED");
+    assert.equal((await remove(admin, open)).status, 201);
+    assert.equal(await round(admin, first.id), undefined);
+    assert.deepEqual((await guest("voting")).body, { ballot: null });
+    assert.deepEqual((await guest("scores/live")).body, { live: null });
+    assert.equal((await vote(guest, first.id, ballot.opening, 2)).body.code, "ROUND_CLOSED");
+    assert.equal((await round(admin, 2)).total, previous.total);
+
+    assert.equal((await round(admin, next.id)).order, 3);
+    assert.equal((await change(next.id, "open")).status, 201);
+    assert.equal((await guest("voting")).body.ballot.order, 3);
+    assert.equal((await guest("scores/live")).body.live.round.roundCount, 3);
+    assert.equal((await createCard("กิจกรรมหลังลบ")).order, 4);
+  });
+
   await t.test("organizer can manage employee accounts", async () => {
     const employeeAccount = await login(2);
     assert.equal((await employeeAccount("admin/employees")).status, 403);

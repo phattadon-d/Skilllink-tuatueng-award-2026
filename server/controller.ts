@@ -14,10 +14,12 @@ import { validate } from "./validation.ts";
 const id = z.number().int().min(1).max(50);
 const roundId = z.number().int().positive().max(2_147_483_647);
 const voteInput = z.object({ roundId, answer: id, opening: z.uuid() });
+const revision = z.string().regex(/^\d{1,10}$/);
 const roundAction = z.discriminatedUnion("action", [
   z.object({ roundId, action: z.literal("open") }),
   z.object({ roundId, action: z.literal("close"), opening: z.uuid() }),
-  z.object({ roundId, action: z.literal("reset"), revision: z.string().regex(/^\d{1,10}$/) }),
+  z.object({ roundId, action: z.literal("reset"), revision }),
+  z.object({ roundId, action: z.literal("delete"), revision }),
 ]);
 const publicName = { id: true, firstName: true, lastName: true } as const;
 
@@ -84,7 +86,8 @@ awardsRouter.get("/state", json(async (req): Promise<EventState> => {
     ), round_counts AS (
       SELECT event_id, count(*)::int AS total FROM question GROUP BY event_id
     ), rounds AS (
-      SELECT q.qid AS id, q.round_order AS "order", q.question_name AS name, q.question_description AS description,
+      SELECT q.qid AS id, (row_number() OVER (PARTITION BY q.event_id ORDER BY q.round_order))::int AS "order",
+        q.question_name AS name, q.question_description AS description,
         q.status, q.opening, q.xmin::text AS revision, COALESCE(qu.vote_yet, false) AS voted,
         COALESCE(s.total, 0) AS total, COALESCE(s.scores, '[]'::jsonb) AS scores,
         e.event_name AS "eventName", rc.total AS "roundCount", e.is_current
@@ -121,13 +124,17 @@ awardsRouter.get("/roster", json(async (req) => {
 awardsRouter.get("/voting", json(async (req, res): Promise<{ ballot: BrowserBallot | null }> => {
   const browser = await readBrowser(req) ?? await issueBrowser(res);
   const [round] = await database().$queryRaw<BrowserBallot[]>`
-    SELECT q.qid AS id, q.round_order AS "order", q.question_name AS name,
+    SELECT q.qid AS id, positions."order", q.question_name AS name,
       q.question_description AS description, q.opening, e.event_name AS "eventName",
-      (SELECT count(*)::int FROM question eq WHERE eq.event_id = e.event_id) AS "roundCount",
+      positions."roundCount",
       EXISTS (SELECT 1 FROM question_browser qb WHERE qb.qid = q.qid AND qb.browser_id = ${browser}::uuid) AS voted,
       (SELECT md5(COALESCE(jsonb_agg(jsonb_build_array(user_id, first_name, last_name, nickname, photo_path)
         ORDER BY user_id)::text, '')) FROM "user" WHERE active AND is_candidate) AS "rosterVersion"
     FROM question q JOIN event e USING (event_id)
+    CROSS JOIN LATERAL (
+      SELECT (count(*) FILTER (WHERE eq.round_order <= q.round_order))::int AS "order",
+        count(*)::int AS "roundCount" FROM question eq WHERE eq.event_id = q.event_id
+    ) positions
     WHERE q.status = 'open' AND e.is_current
   `;
   return { ballot: round ?? null };
@@ -152,11 +159,15 @@ awardsRouter.get("/scores/live", json(async (req): Promise<{ live: PublicScores 
     id: number; order: number; name: string; eventName: string; roundCount: number; portraitVersion: string;
     rows: (Person & Score & { photoPath: string | null })[];
   }[]>`
-    SELECT q.qid AS id, q.round_order AS "order", q.question_name AS name,
-      e.event_name AS "eventName", (SELECT count(*)::int FROM question eq WHERE eq.event_id = q.event_id) AS "roundCount",
+    SELECT q.qid AS id, positions."order", q.question_name AS name,
+      e.event_name AS "eventName", positions."roundCount",
       COALESCE(r.rows, '[]'::jsonb) AS rows, md5(COALESCE(r.portraits::text, '')) AS "portraitVersion"
     FROM question q
     JOIN event e USING (event_id)
+    CROSS JOIN LATERAL (
+      SELECT (count(*) FILTER (WHERE eq.round_order <= q.round_order))::int AS "order",
+        count(*)::int AS "roundCount" FROM question eq WHERE eq.event_id = q.event_id
+    ) positions
     CROSS JOIN LATERAL (
       SELECT jsonb_agg(to_jsonb(s) ORDER BY s.count DESC, s.id) AS rows,
         jsonb_agg(jsonb_build_array(s.id, s."firstName", s."lastName", s."photoPath") ORDER BY s.id) AS portraits
@@ -208,18 +219,22 @@ awardsRouter.post("/admin/round", json(async (req) => {
       JOIN event e USING (event_id) WHERE q.qid = ${action.roundId}::int AND e.is_current
     `;
     if (!current) return "UNKNOWN_ROUND";
-    if (action.action === "reset") {
-      if (current.status === "waiting") return "OK";
+    if (action.action === "reset" || action.action === "delete") {
+      if (action.action === "reset" && current.status === "waiting") return "OK";
       if (current.revision !== action.revision) return "ROUND_CHANGED";
 
       const where = { qid: action.roundId };
       await tx.votePoint.deleteMany({ where });
       await tx.questionUser.deleteMany({ where });
       await tx.questionBrowser.deleteMany({ where });
-      await tx.question.update({
-        where: { id: action.roundId },
-        data: { status: "waiting", opening: null },
-      });
+      if (action.action === "delete") {
+        await tx.question.delete({ where: { id: action.roundId } });
+      } else {
+        await tx.question.update({
+          where: { id: action.roundId },
+          data: { status: "waiting", opening: null },
+        });
+      }
       return "OK";
     }
     const [row] = await tx.$queryRaw<{ result: string }[]>`

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
-import { ClipboardList, LockKeyhole, RotateCcw, Trophy, Users } from "lucide-react";
+import { ClipboardList, LockKeyhole, RotateCcw, Trash2, Trophy, Users } from "lucide-react";
 import { fullName, organizerPasswordMinLength, statusNames, type Candidate, type EventState, type Round } from "../lib/contracts";
 import { photoUpload, post, request } from "./api";
 import { EmployeeManager } from "./management";
@@ -76,6 +76,12 @@ export function Organizer({ event, roster, refresh }: {
     if (!window.confirm(`ล้างคะแนนทั้งหมดของ “${round.name}” และตั้งสถานะเป็นยังไม่เปิดหรือไม่? การล้างคะแนนย้อนกลับไม่ได้`)) return;
     void act(() => post("admin/round", { roundId: round.id, action: "reset", revision: round.revision }),
       `รีเซ็ตคะแนน “${round.name}” แล้ว`);
+  }
+
+  function deleteVote(round: Round) {
+    if (!window.confirm(`ลบกิจกรรมโหวต “${round.name}” และคะแนนทั้งหมดของกิจกรรมนี้หรือไม่? เมื่อลบแล้วจะกู้คืนไม่ได้`)) return;
+    void act(() => post("admin/round", { roundId: round.id, action: "delete", revision: round.revision }),
+      `ลบกิจกรรมโหวต “${round.name}” แล้ว`);
   }
 
   function upload(person: Candidate, file: File) {
@@ -157,6 +163,7 @@ export function Organizer({ event, roster, refresh }: {
             <button className="primary" disabled={!canCreate}>บันทึกกิจกรรมโหวต</button>
           </div>
         </form>}
+        {event.rounds.length === 0 && <p className="muted">ยังไม่มีกิจกรรมโหวต</p>}
         <ul className="admin-card-grid round-card-grid">{event.rounds.map((round) => <li
           id={`organizer-round-${round.id}`}
           className={`admin-card round-card round-card-${round.status}`} key={round.id}>
@@ -177,6 +184,10 @@ export function Organizer({ event, roster, refresh }: {
             <button type="button" className="secondary" disabled={pending || round.status === "waiting"}
               onClick={() => reset(round)}>
               <RotateCcw size={16} /> รีเซ็ตคะแนน
+            </button>
+            <button type="button" className="danger" disabled={pending}
+              aria-label={`ลบกิจกรรม ${round.name}`} onClick={() => deleteVote(round)}>
+              <Trash2 size={16} /> ลบกิจกรรม
             </button>
           </div>
         </li>)}</ul>

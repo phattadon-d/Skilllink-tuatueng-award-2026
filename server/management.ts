@@ -53,13 +53,15 @@ managementRouter.post("/rounds", json(async (req) => {
   return organizerTransaction(organizer, async (tx) => {
     const event = await tx.event.findFirst({
       where: { isCurrent: true },
-      select: { id: true, rounds: { orderBy: { order: "desc" }, take: 1, select: { order: true } } },
+      select: { id: true, _count: { select: { rounds: true } },
+        rounds: { orderBy: { order: "desc" }, take: 1, select: { order: true } } },
     });
     if (!event) throw new HttpError(404, "UNKNOWN_EVENT");
-    return tx.question.create({
+    const round = await tx.question.create({
       data: { ...fields, eventId: event.id, order: (event.rounds[0]?.order ?? 0) + 1 },
-      select: { id: true, order: true, status: true },
+      select: { id: true, status: true },
     });
+    return { ...round, order: event._count.rounds + 1 };
   });
 }, 201));
 
