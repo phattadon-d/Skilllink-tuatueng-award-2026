@@ -31,7 +31,7 @@ function Candidates({ round, roster, busy, choose }: {
   const [selected, setSelected] = useState<number | null>(null);
   const person = roster?.find((entry) => entry.id === selected);
   return <>
-    <section className="banner"><Stage /><div>
+    <section className="banner vote-banner"><Stage /><div>
       <p className="banner-label">รอบ {round.order} / {round.roundCount} · {round.eventName}</p>
       <h1>{round.name}</h1><p>{round.description}</p>
     </div><span className="status open">เปิดโหวต</span></section>

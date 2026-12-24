@@ -4,9 +4,7 @@ import { fullName } from "../lib/contracts";
 import { siteBrand, siteSubtitle } from "../lib/branding";
 
 export function Stage() {
-  return <div className="stage" aria-hidden="true">
-    <span className="glint one">✦</span><span className="glint two">✧</span><span className="glint three">✦</span>
-  </div>;
+  return <div className="stage" aria-hidden="true" />;
 }
 
 export function Hero() {
