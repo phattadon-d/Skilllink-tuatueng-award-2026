@@ -18,6 +18,10 @@ export function json(handler: (req: Request, res: Response) => unknown, status =
   };
 }
 
+function diagnosticCode(value: unknown) {
+  return typeof value === "string" && /^[A-Za-z0-9_]{4,40}$/.test(value) ? value : undefined;
+}
+
 export const safeErrors: ErrorRequestHandler = (error: unknown, _req, res, next) => {
   if (res.headersSent) {
     next(error);
@@ -36,5 +40,18 @@ export const safeErrors: ErrorRequestHandler = (error: unknown, _req, res, next)
     res.status(status).json({ code: "INVALID_INPUT" });
     return;
   }
+  const failure = error as {
+    code?: unknown;
+    errorCode?: unknown;
+    meta?: { code?: unknown; driverAdapterError?: { cause?: { kind?: unknown; originalCode?: unknown } } };
+  } | null;
+  const databaseCause = failure?.meta?.driverAdapterError?.cause;
+  // Error messages may include connection details or query inputs.
+  console.error("Awards API request failed", {
+    databaseConfigured: Boolean(process.env.DATABASE_URL?.trim()),
+    code: diagnosticCode(failure?.code) ?? diagnosticCode(failure?.errorCode),
+    databaseKind: diagnosticCode(databaseCause?.kind),
+    databaseCode: diagnosticCode(databaseCause?.originalCode) ?? diagnosticCode(failure?.meta?.code),
+  });
   res.status(500).json({ code: "REQUEST_FAILED" });
 };
