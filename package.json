@@ -1,0 +1,49 @@
+{
+  "name": "new-year-luled",
+  "private": true,
+  "type": "module",
+  "version": "1.0.0",
+  "engines": {
+    "node": "24.x"
+  },
+  "scripts": {
+    "postinstall": "prisma generate",
+    "dev": "node --watch server/index.ts --dev",
+    "build": "tsc --noEmit && vite build",
+    "start": "node server/index.ts",
+    "typecheck": "tsc --noEmit",
+    "db:setup": "prisma migrate deploy",
+    "db:roster": "node scripts/roster.mjs",
+    "db:reset": "node scripts/reset.mjs",
+    "qr": "node scripts/qr.mjs",
+    "test:integration": "node --test tests/integration.mjs"
+  },
+  "dependencies": {
+    "@fontsource-variable/noto-sans-thai": "^5.3.1",
+    "@prisma/adapter-pg": "^7",
+    "@prisma/client": "^7",
+    "@vercel/blob": "^2",
+    "cookie": "^1",
+    "dotenv": "^17",
+    "exceljs": "^4.4.0",
+    "express": "^5",
+    "jose": "^6",
+    "lucide-react": "^0.577",
+    "pg": "^8",
+    "qrcode": "^1",
+    "react": "^19",
+    "react-dom": "^19",
+    "sharp": "^0.34",
+    "zod": "^4"
+  },
+  "devDependencies": {
+    "@types/express": "^5",
+    "@types/node": "^24",
+    "@types/pg": "^8",
+    "@types/react": "^19",
+    "@types/react-dom": "^19",
+    "prisma": "^7",
+    "typescript": "^5.9",
+    "vite": "^8"
+  }
+}

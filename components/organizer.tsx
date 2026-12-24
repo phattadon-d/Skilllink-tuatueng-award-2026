@@ -1,0 +1,149 @@
+import { useState, type FormEvent, type KeyboardEvent } from "react";
+import { ClipboardList, LockKeyhole, Trophy, Users } from "lucide-react";
+import { fullName, roundOptionLabel, statusNames, type Candidate, type EventState, type Round } from "../lib/contracts";
+import { photoUpload, post, request } from "./api";
+import { EmployeeManager, EventManager } from "./management";
+import { Stage } from "./presentation";
+
+const sections = [
+  { id: "rounds", label: "กิจกรรมและรอบโหวต", Icon: ClipboardList },
+  { id: "employees", label: "พนักงาน", Icon: Users },
+] as const;
+type Section = typeof sections[number]["id"];
+
+export function Organizer({ event, roster, refresh }: {
+  event: EventState; roster: Candidate[] | null; refresh: () => Promise<void>;
+}) {
+  const [password, setPassword] = useState("");
+  const [pending, setPending] = useState(false);
+  const [section, setSection] = useState<Section>("rounds");
+  const [roundSelection, setRoundSelection] = useState<number | null>(null);
+  const [notice, setNotice] = useState<{ message: string; error?: boolean } | null>(null);
+  const active = event.rounds.find((round) => round.status === "open");
+  const chosenRound = event.rounds.find((round) => round.id === roundSelection) ?? active ?? event.rounds[0];
+
+  async function act(action: () => Promise<unknown>, message?: string) {
+    setNotice(null);
+    setPending(true);
+    try {
+      await action();
+      setPassword("");
+      setNotice(message ? { message } : null);
+    } catch (error) {
+      setNotice({ message: (error as Error).message, error: true });
+    } finally {
+      await refresh();
+      setPending(false);
+    }
+  }
+
+  function unlock(e: FormEvent) {
+    e.preventDefault();
+    void act(() => post("admin/unlock", { password }));
+  }
+
+  function change(round: Round) {
+    const action = round.status === "open" ? "close" : "open";
+    void act(() => post("admin/round", { roundId: round.id, action, opening: round.opening }),
+      action === "close" ? "ปิดรอบโหวตแล้ว" : "เปิดรอบโหวตแล้ว");
+  }
+
+  function upload(person: Candidate, file: File) {
+    void act(async () => {
+      const body = await photoUpload(file);
+      await request(`admin/photo/${person.id}`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/octet-stream", "X-Awards-Request": "1" },
+        body,
+      });
+    }, `บันทึกรูปของ ${fullName(person)} แล้ว`);
+  }
+
+  function navigateTabs(e: KeyboardEvent<HTMLButtonElement>) {
+    const step = e.key === "Home" ? "rounds" : e.key === "End" ? "employees" :
+      ["ArrowLeft", "ArrowRight"].includes(e.key) ? (section === "rounds" ? "employees" : "rounds") : null;
+    if (!step) return;
+    e.preventDefault();
+    setSection(step);
+    e.currentTarget.parentElement?.querySelector<HTMLButtonElement>(`#organizer-tab-${step}`)?.focus();
+  }
+
+  const feedback = notice && <div className={`notice ${notice.error ? "error" : "success"}`}
+    role={notice.error ? "alert" : "status"}>{notice.message}</div>;
+
+  if (event.viewer.role !== "organizer") {
+    return <section className="empty"><LockKeyhole size={32} /><h1>หน้านี้สำหรับผู้จัดงาน</h1>
+      <a className="secondary" href="/">กลับไปหน้าโหวต</a></section>;
+  }
+  if (!event.organizer) {
+    return <section className="login-card admin-login">
+      <div className="feature-icon"><LockKeyhole size={27} /></div>
+      <h1>ผู้จัดการระบบ</h1>
+      <p className="muted">ยืนยันรหัสผ่านเพื่อจัดการกิจกรรมและพนักงาน</p>
+      <form className="form-stack" onSubmit={unlock}>
+        <label htmlFor="password">รหัสผ่านผู้จัดงาน</label>
+        <input id="password" type="password" autoComplete="current-password" required maxLength={256}
+          value={password} onChange={(e) => setPassword(e.target.value)} />
+        <button className="primary" disabled={pending || !password}>เข้าสู่หน้าผู้จัดงาน</button>
+      </form>
+      {feedback}
+    </section>;
+  }
+  return <>
+    <section className="banner organizer-banner"><Stage /><div>
+      <p className="banner-label"><ClipboardList size={17} /> ผู้จัดงาน</p>
+      <h1>{event.currentEvent.name}</h1>
+      <p>{active ? `กำลังเปิดรอบ ${active.order} · ${active.name}` : "ขณะนี้ไม่มีรอบเปิดโหวต"}</p>
+    </div><div className="live-total"><Users size={21} />
+      <strong>{active ? active.total : event.participants}</strong>
+      <span>{active ? "โหวตในรอบนี้" : "รายชื่อผู้ถูกโหวต"}</span></div>
+    </section>
+    <div className="organizer-tabs" role="tablist" aria-label="เมนูผู้จัดงาน">
+      {sections.map(({ id, label, Icon }) => <button key={id} id={`organizer-tab-${id}`}
+        type="button" role="tab" aria-selected={section === id} tabIndex={section === id ? 0 : -1}
+        aria-controls={`organizer-panel-${id}`} onClick={() => setSection(id)} onKeyDown={navigateTabs}>
+        <Icon size={18} aria-hidden="true" /> {label}
+      </button>)}
+    </div>
+    {feedback}
+    <div role="tabpanel" id="organizer-panel-rounds" aria-labelledby="organizer-tab-rounds" hidden={section !== "rounds"}>
+      <EventManager currentId={event.currentEvent.id} pending={pending} act={act} />
+      <section className="panel" aria-labelledby="rounds-title">
+        <div className="management-heading">
+          <h2 id="rounds-title">รอบโหวต</h2>
+          {!!event.rounds.length && <label className="score-picker">เลือกรอบ
+            <select value={chosenRound?.id ?? ""} onChange={(e) => {
+              const id = Number(e.target.value);
+              setRoundSelection(id);
+              document.getElementById(`organizer-round-${id}`)?.scrollIntoView({ block: "nearest" });
+            }}>
+              {event.rounds.map((round) => <option key={round.id} value={round.id}>{roundOptionLabel(round)}</option>)}
+            </select>
+          </label>}
+        </div>
+        <ul className="admin-card-grid round-card-grid">{event.rounds.map((round) => <li
+          id={`organizer-round-${round.id}`} data-selected={chosenRound?.id === round.id}
+          className={`admin-card round-card round-card-${round.status}`} key={round.id}>
+          <div className="round-card-info">
+            <div className="round-card-header"><span>รอบ {round.order}</span>
+              <span className={`status ${round.status}`}>{statusNames[round.status]}</span></div>
+            <h3>{round.name}</h3><p>
+              {round.total} โหวต
+            </p>
+          </div>
+          <div className="row-actions admin-card-actions">
+            {round.status !== "waiting" && <a href={`/scores?round=${round.id}`} className="secondary">
+              <Trophy size={16} /> ดูคะแนน</a>}
+            <button className={round.status === "open" ? "danger" : "primary"} disabled={pending}
+              onClick={() => change(round)}>
+              {round.status === "open" ? "ปิดรอบ" : round.status === "closed" ? "เปิดรอบอีกครั้ง" : "เปิดรอบ"}
+            </button>
+          </div>
+        </li>)}</ul>
+      </section>
+    </div>
+    <div role="tabpanel" id="organizer-panel-employees" aria-labelledby="organizer-tab-employees" hidden={section !== "employees"}>
+      <EmployeeManager pending={pending} act={act} roster={roster} upload={upload} />
+    </div>
+  </>;
+}

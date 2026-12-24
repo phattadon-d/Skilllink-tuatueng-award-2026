@@ -1,0 +1,14 @@
+node_modules/
+dist/
+.vercel/
+.npm-cache/
+.local/
+.playwright-mcp/
+generated/
+.env*
+!.env.example
+*.tsbuildinfo
+qr.png
+skilllink-employee-roster.xlsx
+skilllink-vote-qr.png
+compose.override.yaml

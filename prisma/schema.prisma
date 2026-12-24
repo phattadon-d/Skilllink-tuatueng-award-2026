@@ -1,0 +1,98 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../generated/prisma"
+  moduleFormat = "esm"
+  importFileExtension = "ts"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+model User {
+  id          Int            @id @map("user_id")
+  firstName   String         @map("first_name")
+  lastName    String         @map("last_name")
+  nickname    String?
+  isCandidate Boolean        @default(true) @map("is_candidate")
+  empCode     String         @unique @map("emp_code")
+  photoPath   String?        @map("photo_path")
+  role        String
+  active      Boolean        @default(true)
+  sessionVersion Int         @default(0) @map("session_version")
+  attendance  QuestionUser[]
+  votes       VotePoint[]
+
+  @@map("user")
+}
+
+model Event {
+  id         Int        @id @default(autoincrement()) @map("event_id")
+  name       String     @map("event_name")
+  isCurrent  Boolean    @default(false) @map("is_current")
+  rounds     Question[]
+
+  @@map("event")
+}
+
+model Question {
+  id          Int            @id @default(autoincrement()) @map("qid")
+  name        String         @map("question_name")
+  description String         @map("question_description")
+  order       Int            @map("round_order")
+  eventId     Int            @map("event_id")
+  event       Event          @relation(fields: [eventId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  status      String         @default("waiting")
+  opening     String?        @db.Uuid
+  attendance  QuestionUser[]
+  browsers    QuestionBrowser[]
+  votes       VotePoint[]
+
+  @@unique([eventId, order])
+  @@map("question")
+}
+
+model QuestionBrowser {
+  browserId String   @map("browser_id") @db.Uuid
+  qid       Int
+  time      DateTime @default(dbgenerated("clock_timestamp()")) @db.Timestamptz(6)
+  round     Question @relation(fields: [qid], references: [id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@id([browserId, qid])
+  @@index([qid])
+  @@map("question_browser")
+}
+
+model QuestionUser {
+  id      BigInt   @id @default(autoincrement())
+  userId  Int      @map("user_id")
+  qid     Int
+  voted   Boolean  @default(false) @map("vote_yet")
+  time    DateTime? @db.Timestamptz(6)
+  user    User     @relation(fields: [userId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  round   Question @relation(fields: [qid], references: [id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@unique([userId, qid])
+  @@map("question_user")
+}
+
+model VotePoint {
+  id      String   @id @default(dbgenerated("gen_random_uuid()")) @map("vote_id") @db.Uuid
+  qid     Int
+  answer  Int
+  round   Question @relation(fields: [qid], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  person  User     @relation(fields: [answer], references: [id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@index([qid, answer])
+  @@map("vote_point")
+}
+
+model AuthAttempt {
+  scope       String
+  subject     String
+  windowStart DateTime @map("window_start") @db.Timestamptz(6)
+  attempts    Int
+
+  @@id([scope, subject, windowStart])
+  @@map("auth_attempt")
+}
