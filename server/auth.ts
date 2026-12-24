@@ -2,6 +2,7 @@ import { createHash, randomUUID, timingSafeEqual } from "node:crypto";
 import { parse, serialize } from "cookie";
 import type { Request, Response } from "express";
 import { jwtVerify, SignJWT } from "jose";
+import { organizerPasswordMinLength } from "../lib/contracts.ts";
 import { database } from "./db.ts";
 import { HttpError } from "./http.ts";
 
@@ -105,7 +106,9 @@ export async function requireOrganizer(req: Request) {
 
 export function passwordMatches(password: string) {
   const expected = process.env.ORGANIZER_PASSWORD;
-  if (!expected || expected.length < 12) throw new Error("ORGANIZER_PASSWORD must be at least 12 characters");
+  if (!expected || expected.length < organizerPasswordMinLength) {
+    throw new Error(`ORGANIZER_PASSWORD must be at least ${organizerPasswordMinLength} characters`);
+  }
   const digest = (value: string) => createHash("sha256").update(value).digest();
   return timingSafeEqual(digest(expected), digest(password));
 }

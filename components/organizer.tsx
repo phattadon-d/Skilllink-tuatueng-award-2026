@@ -1,6 +1,6 @@
 import { useState, type FormEvent, type KeyboardEvent } from "react";
 import { ClipboardList, LockKeyhole, Trophy, Users } from "lucide-react";
-import { fullName, roundOptionLabel, statusNames, type Candidate, type EventState, type Round } from "../lib/contracts";
+import { fullName, organizerPasswordMinLength, roundOptionLabel, statusNames, type Candidate, type EventState, type Round } from "../lib/contracts";
 import { photoUpload, post, request } from "./api";
 import { EmployeeManager, EventManager } from "./management";
 import { Stage } from "./presentation";
@@ -82,9 +82,9 @@ export function Organizer({ event, roster, refresh }: {
       <p className="muted">ยืนยันรหัสผ่านเพื่อจัดการกิจกรรมและพนักงาน</p>
       <form className="form-stack" onSubmit={unlock}>
         <label htmlFor="password">รหัสผ่านผู้จัดงาน</label>
-        <input id="password" type="password" autoComplete="current-password" required maxLength={256}
+        <input id="password" type="password" autoComplete="current-password" required minLength={organizerPasswordMinLength} maxLength={256}
           value={password} onChange={(e) => setPassword(e.target.value)} />
-        <button className="primary" disabled={pending || !password}>เข้าสู่หน้าผู้จัดงาน</button>
+        <button className="primary" disabled={pending || password.length < organizerPasswordMinLength}>เข้าสู่หน้าผู้จัดงาน</button>
       </form>
       {feedback}
     </section>;

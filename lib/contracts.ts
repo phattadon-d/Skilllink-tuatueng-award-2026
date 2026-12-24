@@ -1,5 +1,6 @@
 export type Role = "employee" | "organizer";
 export type RoundStatus = "waiting" | "open" | "closed";
+export const organizerPasswordMinLength = 4;
 
 export interface Person {
   id: number;
