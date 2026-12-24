@@ -285,6 +285,15 @@ test("two-round voting API, privacy rewrite, and Docker PostgreSQL 18", async (t
     });
     assert.equal((await edit(organizer, { role: "employee" })).body.code, "LAST_ORGANIZER");
     assert.equal((await edit(person, { empCode: organizer.empCode })).body.code, "DUPLICATE_CODE");
+    const ceo = await edit(person, { role: "ceo" });
+    assert.equal(ceo.status, 200);
+    assert.equal(ceo.body.role, "ceo");
+    const ceoState = await employeeAccount("state");
+    assert.equal(ceoState.status, 200);
+    assert.equal(ceoState.body.viewer.role, "ceo");
+    assert.equal((await employeeAccount("roster")).status, 200);
+    assert.equal((await post(employeeAccount, "admin/unlock", { password })).status, 403);
+    assert.equal((await employeeAccount("admin/employees")).status, 403);
     assert.equal((await edit(person, { firstName: "ทดสอบ", active: false })).status, 200);
     assert.equal((await employeeAccount("state")).status, 401);
     assert.equal((await post(guest, "auth/identify", { empCode: person.empCode })).body.code, "UNKNOWN_CODE");

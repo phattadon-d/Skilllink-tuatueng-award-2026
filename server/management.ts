@@ -2,6 +2,7 @@ import { Router } from "express";
 import { HttpError, json } from "./http.ts";
 import { z } from "zod";
 import type { Prisma } from "../generated/prisma/client.ts";
+import { employeeRoles } from "../lib/contracts.ts";
 import { employeeImportFields } from "../lib/employee-import.ts";
 import { requireOrganizer } from "./auth.ts";
 import { database } from "./db.ts";
@@ -31,7 +32,7 @@ const employeeCreateFields = employeeImportFields.extend({
   active: z.boolean(),
 });
 const employeeFields = employeeCreateFields.extend({
-  role: z.enum(["employee", "organizer"]),
+  role: z.enum(employeeRoles),
 });
 const employeeSelect = { id: true, firstName: true, lastName: true, nickname: true, empCode: true, role: true, active: true } as const;
 const eventSelect = { id: true, name: true, isCurrent: true } as const;
@@ -148,7 +149,8 @@ managementRouter.put("/employees/:id", json(async (req) => {
         !await tx.user.findFirst({ where: { id: { not: id }, active: true, role: "organizer" }, select: { id: true } })) {
       throw new HttpError(409, "LAST_ORGANIZER");
     }
-    const changedAccess = person.empCode !== data.empCode || person.role !== data.role || person.active !== data.active;
+    const changedOrganizer = (person.role === "organizer") !== (data.role === "organizer");
+    const changedAccess = person.empCode !== data.empCode || changedOrganizer || person.active !== data.active;
     return tx.user.update({
       where: { id },
       data: { ...data, sessionVersion: person.sessionVersion + Number(changedAccess) },

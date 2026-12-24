@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Camera } from "lucide-react";
-import { fullName, nameWithNickname, type Candidate, type ManagedEmployee } from "../lib/contracts";
+import { employeeRoles, fullName, nameWithNickname, roleNames, type Candidate, type ManagedEmployee, type Role } from "../lib/contracts";
 import { post, request } from "./api";
 import { EmployeeImport } from "./employee-import";
 import { Portrait } from "./presentation";
@@ -150,10 +150,10 @@ export function EmployeeManager({ pending, act, roster, upload }: {
       <input id="managed-nickname" value={editing.nickname ?? ""} maxLength={70}
         onChange={(e) => setEditing({ ...editing, nickname: e.target.value })} />
       {editing.id > 0 && <>
-        <label htmlFor="managed-role">สิทธิ์</label>
+        <label htmlFor="managed-role">บทบาท</label>
         <select id="managed-role" value={editing.role}
-          onChange={(e) => setEditing({ ...editing, role: e.target.value === "organizer" ? "organizer" : "employee" })}>
-          <option value="employee">พนักงาน</option><option value="organizer">ผู้จัดงาน</option>
+          onChange={(e) => setEditing({ ...editing, role: e.target.value as Role })}>
+          {employeeRoles.map((role) => <option key={role} value={role}>{roleNames[role]}</option>)}
         </select>
       </>}
       <label className="checkbox"><input type="checkbox" checked={editing.active}
@@ -172,7 +172,7 @@ export function EmployeeManager({ pending, act, roster, upload }: {
           <Portrait person={person} />
           <div>
             <h3>{nameWithNickname(person)}</h3>
-            <p>{employee.empCode} · {employee.role === "organizer" ? "ผู้จัดงาน" : "พนักงาน"}</p>
+            <p>{employee.empCode} · {roleNames[employee.role]}</p>
             {!employee.active && <span className="status closed">ปิดใช้งาน</span>}
           </div>
         </div>

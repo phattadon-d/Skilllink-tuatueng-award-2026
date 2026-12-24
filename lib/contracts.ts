@@ -1,4 +1,10 @@
-export type Role = "employee" | "organizer";
+export const employeeRoles = ["employee", "ceo", "organizer"] as const;
+export type Role = typeof employeeRoles[number];
+export const roleNames: Record<Role, string> = {
+  employee: "พนักงาน",
+  ceo: "CEO",
+  organizer: "ผู้จัดงาน",
+};
 export type RoundStatus = "waiting" | "open" | "closed";
 export const organizerPasswordMinLength = 4;
 

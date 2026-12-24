@@ -1,12 +1,13 @@
 import { readFile } from "node:fs/promises";
 import { z } from "zod";
+import { employeeRoles } from "../lib/contracts.ts";
 import { withDatabase } from "./database.mjs";
 
 const schema = z.array(z.object({
   emp_code: z.string().trim().min(1).max(80),
   first_name: z.string().trim().min(1).max(70),
   last_name: z.string().trim().min(1).max(70),
-  role: z.enum(["employee", "organizer"]),
+  role: z.enum(employeeRoles),
 })).min(2).max(50).refine((rows) =>
   rows.some((row) => row.role === "organizer") && new Set(rows.map((row) => row.emp_code)).size === rows.length,
   "Provide unique employee codes and at least one organizer");
