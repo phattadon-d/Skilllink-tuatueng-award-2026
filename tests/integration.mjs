@@ -288,6 +288,44 @@ test("two-round voting API, privacy rewrite, and Docker PostgreSQL 18", async (t
     assert.equal((await change(id, "close", ballot.opening)).status, 201);
   });
 
+  await t.test("organizer can reset one voting card and the same browser can vote again", async () => {
+    const previous = await round(admin, 2);
+    const browser = browsers[1];
+    const reset = (api, selected) => post(api, "admin/round", {
+      roundId: selected.id, action: "reset", revision: selected.revision,
+    });
+
+    assert.equal((await change(1, "open")).status, 201);
+    const open = await round(admin, 1);
+    assert.equal((await vote(browser, 1, open.opening, 2)).status, 201);
+    const { rows: [legacy] } = await db.query("SELECT cast_vote(4, 1, 2, $1) AS result", [open.opening]);
+    assert.equal(legacy.result, "ACCEPTED");
+    assert.equal((await reset(await login(2), open)).status, 403);
+    assert.equal((await reset(admin, open)).status, 201);
+    assert.equal((await reset(admin, open)).status, 201);
+    const cleared = await round(admin, 1);
+    assert.equal(cleared.status, "waiting");
+    assert.equal(cleared.opening, null);
+    assert.equal(cleared.total, 0);
+    const { rows: [receipts] } = await db.query(`
+      SELECT (SELECT count(*)::int FROM question_user WHERE qid = 1) AS employees,
+        (SELECT count(*)::int FROM question_browser WHERE qid = 1) AS browsers
+    `);
+    assert.deepEqual(receipts, { employees: 0, browsers: 0 });
+    assert.equal((await round(admin, 2)).total, previous.total);
+    assert.equal((await vote(browser, 1, open.opening, 2)).body.code, "ROUND_CLOSED");
+
+    assert.equal((await change(1, "open")).status, 201);
+    const reopened = await round(admin, 1);
+    assert.equal((await reset(admin, open)).body.code, "ROUND_CHANGED");
+    assert.equal((await browser("voting")).body.ballot.voted, false);
+    assert.equal((await vote(browser, 1, reopened.opening, 2)).status, 201);
+    assert.equal((await change(1, "close", reopened.opening)).status, 201);
+    assert.equal((await reset(admin, await round(admin, 1))).status, 201);
+    assert.equal((await round(admin, 1)).total, 0);
+    assert.equal((await round(admin, 2)).total, previous.total);
+  });
+
   await t.test("organizer can manage employee accounts", async () => {
     const employeeAccount = await login(2);
     assert.equal((await employeeAccount("admin/employees")).status, 403);

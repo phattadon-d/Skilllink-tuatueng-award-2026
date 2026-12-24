@@ -17,6 +17,7 @@ const voteInput = z.object({ roundId, answer: id, opening: z.uuid() });
 const roundAction = z.discriminatedUnion("action", [
   z.object({ roundId, action: z.literal("open") }),
   z.object({ roundId, action: z.literal("close"), opening: z.uuid() }),
+  z.object({ roundId, action: z.literal("reset"), revision: z.string().regex(/^\d{1,10}$/) }),
 ]);
 const publicName = { id: true, firstName: true, lastName: true } as const;
 
@@ -84,7 +85,7 @@ awardsRouter.get("/state", json(async (req): Promise<EventState> => {
       SELECT event_id, count(*)::int AS total FROM question GROUP BY event_id
     ), rounds AS (
       SELECT q.qid AS id, q.round_order AS "order", q.question_name AS name, q.question_description AS description,
-        q.status, q.opening, COALESCE(qu.vote_yet, false) AS voted,
+        q.status, q.opening, q.xmin::text AS revision, COALESCE(qu.vote_yet, false) AS voted,
         COALESCE(s.total, 0) AS total, COALESCE(s.scores, '[]'::jsonb) AS scores,
         e.event_name AS "eventName", rc.total AS "roundCount", e.is_current
       FROM question q
@@ -202,8 +203,25 @@ awardsRouter.post("/admin/round", json(async (req) => {
   const action = validate(roundAction, input);
   const opening = action.action === "close" ? action.opening : null;
   const result = await organizerTransaction(organizer, async (tx) => {
-    const current = await tx.question.findFirst({ where: { id: action.roundId, event: { isCurrent: true } } });
+    const [current] = await tx.$queryRaw<{ status: string; revision: string }[]>`
+      SELECT q.status, q.xmin::text AS revision FROM question q
+      JOIN event e USING (event_id) WHERE q.qid = ${action.roundId}::int AND e.is_current
+    `;
     if (!current) return "UNKNOWN_ROUND";
+    if (action.action === "reset") {
+      if (current.status === "waiting") return "OK";
+      if (current.revision !== action.revision) return "ROUND_CHANGED";
+
+      const where = { qid: action.roundId };
+      await tx.votePoint.deleteMany({ where });
+      await tx.questionUser.deleteMany({ where });
+      await tx.questionBrowser.deleteMany({ where });
+      await tx.question.update({
+        where: { id: action.roundId },
+        data: { status: "waiting", opening: null },
+      });
+      return "OK";
+    }
     const [row] = await tx.$queryRaw<{ result: string }[]>`
       SELECT change_round(${action.roundId}::int, ${action.action}, ${opening}::uuid) AS result
     `;

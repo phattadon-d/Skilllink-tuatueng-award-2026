@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
-import { ClipboardList, LockKeyhole, Trophy, Users } from "lucide-react";
-import { fullName, organizerPasswordMinLength, roundOptionLabel, statusNames, type Candidate, type EventState, type Round } from "../lib/contracts";
+import { ClipboardList, LockKeyhole, RotateCcw, Trophy, Users } from "lucide-react";
+import { fullName, organizerPasswordMinLength, statusNames, type Candidate, type EventState, type Round } from "../lib/contracts";
 import { photoUpload, post, request } from "./api";
 import { EmployeeManager } from "./management";
 import { Stage } from "./presentation";
@@ -17,14 +17,12 @@ export function Organizer({ event, roster, refresh }: {
   const [password, setPassword] = useState("");
   const [pending, setPending] = useState(false);
   const [section, setSection] = useState<Section>("rounds");
-  const [roundSelection, setRoundSelection] = useState<number | null>(null);
   const [showVoteForm, setShowVoteForm] = useState(false);
   const [voteName, setVoteName] = useState("");
   const [voteDescription, setVoteDescription] = useState("");
   const [notice, setNotice] = useState<{ message: string; error?: boolean } | null>(null);
   const createdRound = useRef<number | null>(null);
   const active = event.rounds.find((round) => round.status === "open");
-  const chosenRound = event.rounds.find((round) => round.id === roundSelection) ?? active ?? event.rounds[0];
   const canCreate = !pending && !!voteName.trim() && !!voteDescription.trim();
 
   useEffect(() => {
@@ -62,7 +60,6 @@ export function Organizer({ event, roster, refresh }: {
     void act(async () => {
       const round = await post<Pick<Round, "id">>("admin/rounds", { name: voteName, description: voteDescription });
       createdRound.current = round.id;
-      setRoundSelection(round.id);
       setShowVoteForm(false);
       setVoteName("");
       setVoteDescription("");
@@ -73,6 +70,12 @@ export function Organizer({ event, roster, refresh }: {
     const action = round.status === "open" ? "close" : "open";
     void act(() => post("admin/round", { roundId: round.id, action, opening: round.opening }),
       action === "close" ? "ปิดรอบโหวตแล้ว" : "เปิดรอบโหวตแล้ว");
+  }
+
+  function reset(round: Round) {
+    if (!window.confirm(`ล้างคะแนนทั้งหมดของ “${round.name}” และตั้งสถานะเป็นยังไม่เปิดหรือไม่? การล้างคะแนนย้อนกลับไม่ได้`)) return;
+    void act(() => post("admin/round", { roundId: round.id, action: "reset", revision: round.revision }),
+      `รีเซ็ตคะแนน “${round.name}” แล้ว`);
   }
 
   function upload(person: Candidate, file: File) {
@@ -137,15 +140,6 @@ export function Organizer({ event, roster, refresh }: {
       <section className="panel" aria-labelledby="rounds-title">
         <div className="management-heading">
           <h2 id="rounds-title">กิจกรรมโหวต</h2>
-          {!!event.rounds.length && <label className="score-picker">เลือกรอบ
-            <select value={chosenRound?.id ?? ""} onChange={(e) => {
-              const id = Number(e.target.value);
-              setRoundSelection(id);
-              document.getElementById(`organizer-round-${id}`)?.scrollIntoView({ block: "nearest" });
-            }}>
-              {event.rounds.map((round) => <option key={round.id} value={round.id}>{roundOptionLabel(round)}</option>)}
-            </select>
-          </label>}
           <div className="row-actions">
             <button className="secondary" type="button" disabled={pending} aria-expanded={showVoteForm}
               aria-controls={showVoteForm ? "create-vote-form" : undefined} onClick={() => setShowVoteForm(!showVoteForm)}>
@@ -164,7 +158,7 @@ export function Organizer({ event, roster, refresh }: {
           </div>
         </form>}
         <ul className="admin-card-grid round-card-grid">{event.rounds.map((round) => <li
-          id={`organizer-round-${round.id}`} data-selected={chosenRound?.id === round.id}
+          id={`organizer-round-${round.id}`}
           className={`admin-card round-card round-card-${round.status}`} key={round.id}>
           <div className="round-card-info">
             <div className="round-card-header"><span>รอบ {round.order}</span>
@@ -179,6 +173,10 @@ export function Organizer({ event, roster, refresh }: {
             <button className={round.status === "open" ? "danger" : "primary"} disabled={pending}
               onClick={() => change(round)}>
               {round.status === "open" ? "ปิดรอบ" : round.status === "closed" ? "เปิดรอบอีกครั้ง" : "เปิดรอบ"}
+            </button>
+            <button type="button" className="secondary" disabled={pending || round.status === "waiting"}
+              onClick={() => reset(round)}>
+              <RotateCcw size={16} /> รีเซ็ตคะแนน
             </button>
           </div>
         </li>)}</ul>

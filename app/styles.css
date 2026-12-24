@@ -338,7 +338,6 @@ svg { flex-shrink: 0; vertical-align: middle; }
 .admin-card p { margin-top: 4px; color: var(--muted); font-size: .91rem; }
 .admin-card-actions { margin-top: auto; }
 .round-card { border-top: 3px solid #dbc28e; scroll-margin-block: 12px; }
-.round-card[data-selected="true"] { outline: 2px solid #ba8838; outline-offset: -2px; }
 .round-card-open { border-top-color: #4f9f7f; background: #f7fffb; }
 .round-card-closed { border-top-color: #d3a298; }
 .round-card-header {

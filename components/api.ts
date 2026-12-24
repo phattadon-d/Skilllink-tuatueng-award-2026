@@ -6,6 +6,7 @@ const messages: Record<string, string> = {
   ADMIN_REQUIRED: "หน้านี้สำหรับผู้จัดงานที่ยืนยันรหัสผ่านแล้ว",
   WRONG_PASSWORD: "รหัสผ่านไม่ถูกต้อง",
   ROUND_CLOSED: "รอบนี้ปิดแล้ว",
+  ROUND_CHANGED: "สถานะรอบเปลี่ยนแล้ว กรุณาตรวจสอบการ์ดก่อนรีเซ็ตอีกครั้ง",
   ALREADY_VOTED: "คุณโหวตรอบนี้แล้ว",
   INVALID_CANDIDATE: "เลือกเพื่อนร่วมงานคนอื่นเพื่อส่งโหวต",
   ANOTHER_ROUND_OPEN: "กรุณาปิดรอบที่กำลังเปิดอยู่ก่อน",

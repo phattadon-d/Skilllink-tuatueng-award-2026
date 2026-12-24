@@ -60,7 +60,7 @@ export function BrowserVoting() {
   const [ballot, setBallot] = useState<BrowserBallot | null | undefined>();
   const [roster, setRoster] = useState<{ revision: string; people: Candidate[] } | null>(null);
   const [selection, setSelection] = useState<Selection | null>(null);
-  const [accepted, setAccepted] = useState<number | null>(null);
+  const [accepted, setAccepted] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [offline, setOffline] = useState(false);
   const [error, setError] = useState("");
@@ -100,7 +100,7 @@ export function BrowserVoting() {
     };
   }, [refresh]);
 
-  const revision = ballot && !ballot.voted && accepted !== ballot.id ?
+  const revision = ballot && !ballot.voted && accepted !== ballot.opening ?
     `${ballot.opening}:${ballot.rosterVersion}` : null;
   useEffect(() => {
     if (!revision) return;
@@ -120,9 +120,9 @@ export function BrowserVoting() {
     setError("");
     try {
       await post("vote", { roundId: selection.roundId, opening: selection.opening, answer: selection.person.id });
-      setAccepted(selection.roundId);
+      setAccepted(selection.opening);
     } catch (problem) {
-      if (problem instanceof ApiError && problem.code === "ALREADY_VOTED") setAccepted(selection.roundId);
+      if (problem instanceof ApiError && problem.code === "ALREADY_VOTED") setAccepted(selection.opening);
       else setError((problem as Error).message);
     } finally {
       setSelection(null);
@@ -139,7 +139,7 @@ export function BrowserVoting() {
         {accepted && <p className="notice success" role="status">คุณโหวตรอบนี้แล้ว</p>}
         <div className="login-layout"><Hero /><Waiting /></div>
       </> :
-      ballot.voted || accepted === ballot.id ? <PublicScores submitted showLinks={false} /> :
+      ballot.voted || accepted === ballot.opening ? <PublicScores submitted showLinks={false} /> :
       <Candidates key={ballot.opening} round={ballot} roster={roster && roster.revision === revision ? roster.people : null}
         busy={busy} choose={setSelection} />}
     {selection && <Confirmation selection={selection} busy={busy} dismiss={() => setSelection(null)} submit={submit} />}

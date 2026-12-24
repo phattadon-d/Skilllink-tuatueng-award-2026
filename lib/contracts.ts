@@ -42,6 +42,7 @@ export interface Round {
   description: string;
   status: RoundStatus;
   opening: string | null;
+  revision: string;
   voted: boolean;
   total: number;
   scores: Score[];
