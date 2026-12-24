@@ -251,32 +251,46 @@ test("two-round voting API, privacy rewrite, and Docker PostgreSQL 18", async (t
     assert.equal((await employee("state")).status, 401);
   });
 
-  await t.test("organizer can manage events and employee accounts", async () => {
-    const employeeAccount = await login(2);
-    const newEvent = { name: "กิจกรรมทดลองสร้างใหม่",
-      rounds: [{ name: "รางวัลทดลอง", description: "เลือกเพื่อนร่วมงานหนึ่งคน" }] };
-    assert.equal((await post(employeeAccount, "admin/events", newEvent)).status, 403);
-    assert.equal((await employeeAccount("admin/employees")).status, 403);
-    const created = await post(admin, "admin/events", newEvent);
-    assert.equal(created.status, 201, JSON.stringify(created.body));
-    const activate = () => post(admin, `admin/events/${created.body.id}/activate`);
+  await t.test("organizer adds voting cards to the current event and opens them with the existing QR", async (scenario) => {
+    const newVote = { name: "กิจกรรมทดลองสร้างใหม่", description: "เลือกเพื่อนร่วมงานหนึ่งคน" };
+    assert.equal((await post(await login(2), "admin/rounds", newVote)).status, 403);
+    const createdIds = [];
+    scenario.after(async () => {
+      for (const id of createdIds) await clearVotes(id);
+      await db.query("DELETE FROM question WHERE qid = ANY($1::integer[])", [createdIds]);
+    });
+    const before = (await admin("state")).body;
     assert.equal((await change(1, "open")).status, 201);
-    assert.equal((await activate()).body.code, "ANOTHER_ROUND_OPEN");
-    assert.equal((await change(1, "close", (await round(admin, 1)).opening)).status, 201);
-    assert.equal((await activate()).status, 201);
+    const created = await Promise.all(Array.from({ length: 4 }, async (_, index) => {
+      const result = await post(admin, "admin/rounds", { ...newVote, name: `${newVote.name} ${index + 1}` });
+      if (result.status === 201) createdIds.push(result.body.id);
+      assert.equal(result.status, 201, JSON.stringify(result.body));
+      assert.equal(result.body.status, "waiting");
+      return result.body;
+    }));
+    assert.deepEqual(created.map(({ order }) => order).sort((a, b) => a - b), [3, 4, 5, 6]);
     const { body: current } = await admin("state");
-    assert.equal(current.currentEvent.name, newEvent.name);
-    assert.equal(current.rounds.length, 1);
-    assert.equal(current.rounds[0].roundCount, 1);
-    assert.ok(current.pastRounds.some((round) => round.id === 1));
-    assert.equal((await change(1, "open")).status, 404);
-    const id = current.rounds[0].id;
-    assert.ok(id > 2);
-    assert.equal((await change(id, "open")).status, 201);
-    assert.equal((await guest("scores/live")).body.live.round.eventName, newEvent.name);
-    assert.equal((await change(id, "close", (await round(admin, id)).opening)).status, 201);
-    assert.equal((await post(admin, "admin/events/1/activate")).status, 201);
+    assert.deepEqual(current.currentEvent, before.currentEvent);
+    assert.equal(current.rounds.length, 6);
+    assert.equal(current.rounds[0].status, "open");
+    assert.equal(current.rounds[0].total, before.rounds[0].total);
 
+    const { id } = created[0];
+    assert.equal((await round(admin, id)).description, newVote.description);
+    assert.equal((await change(id, "open")).body.code, "ANOTHER_ROUND_OPEN");
+    assert.equal((await change(1, "close", (await round(admin, 1)).opening)).status, 201);
+    assert.equal((await change(id, "open")).status, 201);
+    const { ballot } = (await guest("voting")).body;
+    assert.equal(ballot.id, id);
+    assert.equal(ballot.eventName, before.currentEvent.name);
+    assert.equal((await vote(guest, id, ballot.opening, 2)).status, 201);
+    assert.equal((await guest("scores/live")).body.live.round.total, 1);
+    assert.equal((await change(id, "close", ballot.opening)).status, 201);
+  });
+
+  await t.test("organizer can manage employee accounts", async () => {
+    const employeeAccount = await login(2);
+    assert.equal((await employeeAccount("admin/employees")).status, 403);
     const employees = (await admin("admin/employees")).body;
     const organizer = employees.find((person) => person.id === 1);
     const person = employees.find((entry) => entry.id === 2);

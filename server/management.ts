@@ -21,12 +21,9 @@ export function organizerTransaction<T>(organizer: OrganizerAccount, operation: 
   }, { timeout: 10_000 });
 }
 
-const eventFields = z.object({
+const roundFields = z.object({
   name: z.string().trim().min(1).max(120),
-  rounds: z.array(z.object({
-    name: z.string().trim().min(1).max(120),
-    description: z.string().trim().min(1).max(500),
-  })).min(1).max(5),
+  description: z.string().trim().min(1).max(500),
 });
 const employeeCreateFields = employeeImportFields.extend({
   active: z.boolean(),
@@ -35,7 +32,6 @@ const employeeFields = employeeCreateFields.extend({
   role: z.enum(employeeRoles),
 });
 const employeeSelect = { id: true, firstName: true, lastName: true, nickname: true, empCode: true, role: true, active: true } as const;
-const eventSelect = { id: true, name: true, isCurrent: true } as const;
 const employeeImport = z.object({ rows: z.array(employeeImportFields).min(1).max(50) });
 
 async function rosterForEdit(tx: Prisma.TransactionClient) {
@@ -50,35 +46,20 @@ function availableIds(employees: { id: number }[]) {
 
 export const managementRouter = Router();
 
-managementRouter.get("/events", json(async (req) => {
-  await requireOrganizer(req);
-  return database().event.findMany({ select: eventSelect, orderBy: { id: "desc" } });
-}));
-
-managementRouter.post("/events", json(async (req) => {
+managementRouter.post("/rounds", json(async (req) => {
   const input: unknown = req.body;
   const organizer = await requireOrganizer(req);
-  const { name, rounds } = validate(eventFields, input);
-  return organizerTransaction(organizer, (tx) => tx.event.create({
-    data: { name, rounds: { create: rounds.map((round, i) => ({ ...round, order: i + 1 })) } },
-    select: eventSelect,
-  }));
-}, 201));
-
-managementRouter.post("/events/:id/activate", json(async (req) => {
-  const rawId = req.params.id;
-  const organizer = await requireOrganizer(req);
-  const id = validate(z.number().int().positive().max(2_147_483_647), Number(rawId));
+  const fields = validate(roundFields, input);
   return organizerTransaction(organizer, async (tx) => {
-    const event = await tx.event.findUnique({ where: { id } });
+    const event = await tx.event.findFirst({
+      where: { isCurrent: true },
+      select: { id: true, rounds: { orderBy: { order: "desc" }, take: 1, select: { order: true } } },
+    });
     if (!event) throw new HttpError(404, "UNKNOWN_EVENT");
-    if (event.isCurrent) return { ok: true };
-    if (await tx.question.findFirst({ where: { status: "open" }, select: { id: true } })) {
-      throw new HttpError(409, "ANOTHER_ROUND_OPEN");
-    }
-    await tx.event.updateMany({ where: { isCurrent: true }, data: { isCurrent: false } });
-    await tx.event.update({ where: { id }, data: { isCurrent: true } });
-    return { ok: true };
+    return tx.question.create({
+      data: { ...fields, eventId: event.id, order: (event.rounds[0]?.order ?? 0) + 1 },
+      select: { id: true, order: true, status: true },
+    });
   });
 }, 201));
 

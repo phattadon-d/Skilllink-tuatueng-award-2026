@@ -1,12 +1,12 @@
-import { useState, type FormEvent, type KeyboardEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
 import { ClipboardList, LockKeyhole, Trophy, Users } from "lucide-react";
 import { fullName, organizerPasswordMinLength, roundOptionLabel, statusNames, type Candidate, type EventState, type Round } from "../lib/contracts";
 import { photoUpload, post, request } from "./api";
-import { EmployeeManager, EventManager } from "./management";
+import { EmployeeManager } from "./management";
 import { Stage } from "./presentation";
 
 const sections = [
-  { id: "rounds", label: "กิจกรรมและรอบโหวต", Icon: ClipboardList },
+  { id: "rounds", label: "กิจกรรมโหวต", Icon: ClipboardList },
   { id: "employees", label: "พนักงาน", Icon: Users },
 ] as const;
 type Section = typeof sections[number]["id"];
@@ -18,9 +18,23 @@ export function Organizer({ event, roster, refresh }: {
   const [pending, setPending] = useState(false);
   const [section, setSection] = useState<Section>("rounds");
   const [roundSelection, setRoundSelection] = useState<number | null>(null);
+  const [showVoteForm, setShowVoteForm] = useState(false);
+  const [voteName, setVoteName] = useState("");
+  const [voteDescription, setVoteDescription] = useState("");
   const [notice, setNotice] = useState<{ message: string; error?: boolean } | null>(null);
+  const createdRound = useRef<number | null>(null);
   const active = event.rounds.find((round) => round.status === "open");
   const chosenRound = event.rounds.find((round) => round.id === roundSelection) ?? active ?? event.rounds[0];
+  const canCreate = !pending && !!voteName.trim() && !!voteDescription.trim();
+
+  useEffect(() => {
+    if (createdRound.current === null || pending || section !== "rounds") return;
+    const card = document.getElementById(`organizer-round-${createdRound.current}`);
+    if (!card) return;
+    createdRound.current = null;
+    card.scrollIntoView({ block: "nearest" });
+    card.querySelector("button")?.focus({ preventScroll: true });
+  }, [event.rounds, pending, section]);
 
   async function act(action: () => Promise<unknown>, message?: string) {
     setNotice(null);
@@ -40,6 +54,19 @@ export function Organizer({ event, roster, refresh }: {
   function unlock(e: FormEvent) {
     e.preventDefault();
     void act(() => post("admin/unlock", { password }));
+  }
+
+  function createVote(e: FormEvent) {
+    e.preventDefault();
+    if (!canCreate) return;
+    void act(async () => {
+      const round = await post<Pick<Round, "id">>("admin/rounds", { name: voteName, description: voteDescription });
+      createdRound.current = round.id;
+      setRoundSelection(round.id);
+      setShowVoteForm(false);
+      setVoteName("");
+      setVoteDescription("");
+    }, "สร้างกิจกรรมโหวตแล้ว");
   }
 
   function change(round: Round) {
@@ -107,10 +134,9 @@ export function Organizer({ event, roster, refresh }: {
     </div>
     {feedback}
     <div role="tabpanel" id="organizer-panel-rounds" aria-labelledby="organizer-tab-rounds" hidden={section !== "rounds"}>
-      <EventManager currentId={event.currentEvent.id} pending={pending} act={act} />
       <section className="panel" aria-labelledby="rounds-title">
         <div className="management-heading">
-          <h2 id="rounds-title">รอบโหวต</h2>
+          <h2 id="rounds-title">กิจกรรมโหวต</h2>
           {!!event.rounds.length && <label className="score-picker">เลือกรอบ
             <select value={chosenRound?.id ?? ""} onChange={(e) => {
               const id = Number(e.target.value);
@@ -120,7 +146,23 @@ export function Organizer({ event, roster, refresh }: {
               {event.rounds.map((round) => <option key={round.id} value={round.id}>{roundOptionLabel(round)}</option>)}
             </select>
           </label>}
+          <div className="row-actions">
+            <button className="secondary" type="button" disabled={pending} aria-expanded={showVoteForm}
+              aria-controls={showVoteForm ? "create-vote-form" : undefined} onClick={() => setShowVoteForm(!showVoteForm)}>
+              {showVoteForm ? "ยกเลิก" : "สร้างโหวตกิจกรรม"}
+            </button>
+          </div>
         </div>
+        {showVoteForm && <form id="create-vote-form" className="form-stack management-form" onSubmit={createVote}>
+          <label htmlFor="vote-name">ชื่อ</label>
+          <input id="vote-name" value={voteName} onChange={(e) => setVoteName(e.target.value)} required maxLength={120} />
+          <label htmlFor="vote-description">คำอธิบาย</label>
+          <textarea id="vote-description" value={voteDescription} onChange={(e) => setVoteDescription(e.target.value)}
+            required maxLength={500} rows={3} />
+          <div className="row-actions">
+            <button className="primary" disabled={!canCreate}>บันทึกกิจกรรมโหวต</button>
+          </div>
+        </form>}
         <ul className="admin-card-grid round-card-grid">{event.rounds.map((round) => <li
           id={`organizer-round-${round.id}`} data-selected={chosenRound?.id === round.id}
           className={`admin-card round-card round-card-${round.status}`} key={round.id}>
