@@ -1,0 +1,96 @@
+# skilllink tuatueng award 2026
+
+ระบบโหวตงานปีใหม่วันที่ 30 ธันวาคม 2026 ใช้ Next.js, NestJS, Prisma และ PostgreSQL 18 รองรับพนักงานสูงสุด 50 คน โหวตคนละหนึ่งครั้งต่อรอบ รวม 5 รอบ
+
+## เปิดด้วย Docker
+
+คัดลอก `.env.example` เป็น `.env` หากยังไม่มี แล้วตั้ง `SESSION_SECRET` และ `ORGANIZER_PASSWORD` ตามด้านล่าง จากนั้นรัน
+
+```powershell
+docker compose up -d --build --wait
+```
+
+เปิด [localhost:3100](http://localhost:3100) Next.js และ API ของ NestJS ทำงานร่วมกันใน service `app` ซึ่งใช้ Prisma อัปเดต schema อัตโนมัติก่อนรับคำขอ ฐานข้อมูลและรูปที่อัปโหลดเก็บใน Docker volumes ตั้ง `APP_PORT` ใน `.env` เพื่อเปลี่ยนพอร์ตบนเครื่อง
+
+สำหรับฐานข้อมูล Docker ที่ยังไม่มีพนักงาน `docker compose exec -T app npm run db:mock` จะเพิ่มพนักงานสมมติ 10 คนและสร้างผลทดลอง 6 คะแนนในกิจกรรมแยก กิจกรรมเริ่มต้นคือ `skilllink tuatueng award 2026` ซึ่งมี 5 รางวัลตามที่ผู้จัดงานกำหนด ใช้รหัสพนักงาน `001` และรหัสผ่าน `ORGANIZER_PASSWORD` จาก `.env` เพื่อเข้าหน้าผู้จัดงานที่ `/admin` ใช้ฐานข้อมูลแยกสำหรับรายชื่อจริง
+
+ที่หน้าผู้จัดงานสามารถสร้างกิจกรรมและกำหนดรางวัลได้ 1–5 รอบ ใช้ปุ่ม **ใช้กิจกรรมนี้** หลังปิดรอบที่เปิดอยู่แล้วเพื่อสลับกิจกรรม จัดการรหัส ชื่อ สิทธิ์ สถานะใช้งาน และรูปพนักงานได้ในหน้าเดียวกัน การปิดใช้งานบัญชีจะยุติสิทธิ์เข้าใช้และโหวต โดยเก็บคะแนนเดิมไว้
+
+ใน **จัดการพนักงาน → นำเข้าจาก Excel** สามารถดาวน์โหลดเทมเพลต .xlsx และตรวจตัวอย่างก่อนยืนยัน แผ่นงานแรกใช้หัวคอลัมน์ `emp_code`, `first_name`, `last_name` หรือ `รหัสพนักงาน`, `ชื่อ`, `นามสกุล` ตั้งรหัสพนักงานเป็นชนิดข้อความเพื่อเก็บเลขศูนย์นำหน้า ระบบอัปเดตเฉพาะชื่อกับนามสกุลของรหัสเดิม และเปิดบัญชีพนักงานให้รหัสใหม่ โดยใช้จำนวนสูงสุด 50 บัญชีรวมกับรายชื่อที่มีอยู่
+
+หากมีไฟล์รายชื่อจริงแล้ว ให้ส่ง JSON ผ่าน stdin ของ container โดยไม่ต้องคัดลอกไฟล์เข้าอิมเมจ
+
+```powershell
+$previousEncoding = $OutputEncoding
+try {
+  $OutputEncoding = [System.Text.UTF8Encoding]::new($false)
+  Get-Content -Raw -Encoding UTF8 'C:/path/to/private-roster.json' |
+    docker compose exec -T app npm run db:roster -- /dev/stdin
+} finally {
+  $OutputEncoding = $previousEncoding
+}
+```
+
+## เปิดด้วย Node.js ในเครื่อง
+
+ต้องมี Node.js 24, npm และ Docker Desktop
+
+```powershell
+Copy-Item .env.example .env
+docker compose up -d --wait postgres
+npm ci
+npm run db:setup
+```
+
+ตั้ง `SESSION_SECRET` และ `ORGANIZER_PASSWORD` ใน `.env` คำสั่ง `node -e "console.log(require('node:crypto').randomBytes(32).toString('hex'))"` สร้างค่าให้คัดลอกไปใช้ได้ รหัสผู้จัดงานเป็นรหัสร่วมสำหรับพนักงาน role `organizer` และต้องยาวอย่างน้อย 12 ตัวอักษร
+
+เตรียมรายชื่อจริงเป็น JSON และเก็บไฟล์ไว้นอก Git ใช้รหัสพนักงานเป็นข้อความเพื่อเก็บเลขศูนย์ที่ขึ้นต้น
+
+```json
+[
+  { "emp_code": "001", "first_name": "สมหญิง", "last_name": "ตัวอย่าง", "role": "organizer" },
+  { "emp_code": "002", "first_name": "สมชาย", "last_name": "ตัวอย่าง", "role": "employee" }
+]
+```
+
+```powershell
+npm run db:roster -- <path-to-private-roster.json>
+npm run dev
+```
+
+เปิด [localhost:3000](http://localhost:3000) ผู้จัดงานยืนยันรหัสพนักงานก่อนเข้าหน้า `/admin` และใส่รหัสผ่านเพื่อเปิด–ปิดรอบหรือเปลี่ยนรูป รูปในเครื่องอยู่ที่ `.local/photos` ส่วน Vercel ใช้ Blob แบบ private
+
+หน้า `/scores` แสดงคะแนนสดของรอบที่เปิดให้ทุกคนดูได้โดยไม่ต้องเข้าสู่ระบบ รวมถึงชื่อและรูปของคนที่ได้คะแนน การโหวต รายชื่อพนักงานทั้งหมด และผลรอบที่ปิดแล้วต้องยืนยันรหัสพนักงาน
+
+## ขึ้นระบบจริง
+
+1. สร้าง Neon PostgreSQL 18 ในสิงคโปร์ สำรองไฟล์รายชื่อ แล้วตั้ง History window เป็น 0 ก่อนสร้างข้อมูลโหวต ตรวจค่าที่บันทึกแล้วและลอง Time Travel จากช่วงก่อนปิดรอบระหว่างการซ้อม ตรวจด้วยว่าไม่มี snapshot, branch สำเนา, CDC หรือ log drain ที่เก็บข้อมูลระหว่างรอบ [Neon History window](https://neon.com/docs/postgres/backup-restore/history-window)
+2. สร้าง Vercel project แบบ Next.js จากโฟลเดอร์หลัก ตั้ง Node.js 24 และยืนยันว่าแผนที่ใช้รองรับงานบริษัท API ของ NestJS อยู่ใน Next.js project เดียวกัน และ `vercel.json` ตั้ง Function region เป็น Singapore (`sin1`) [Vercel Function regions](https://vercel.com/docs/functions/configuring-functions/region)
+3. เชื่อม Vercel Blob แบบ private ตั้ง `BLOB_READ_WRITE_TOKEN`, `SESSION_SECRET`, `ORGANIZER_PASSWORD` และ `DATABASE_URL` แบบ pooled สำหรับแอป ในเครื่องผู้ดูแลให้ใช้ `DIRECT_DATABASE_URL` ของฐานข้อมูลจริงสำหรับ migration และนำเข้ารายชื่อ แยกฐานข้อมูลและ secrets ของ preview ออกจาก production [Vercel Blob SDK](https://vercel.com/docs/vercel-blob/using-blob-sdk)
+4. ใช้ `npm run db:setup` และ `npm run db:roster -- <path-to-private-roster.json>` กับฐานข้อมูลจริง ก่อนส่ง URL ให้ผู้จัดงานทดสอบและอัปโหลดรูป
+5. ภายใน 29 ธันวาคม 2026 ซ้อมเปิด–ปิดทั้ง 5 รอบจากมือถือผู้จัด ใช้ iPhone และ Android ผ่านเน็ตมือถือ วัดการเปลี่ยนรอบและคะแนนบนมือถือ 3 เครื่องให้ได้ภายใน 3 วินาที ทดสอบ 50 คนพร้อมกันในรอบเดียวและตรวจว่าคะแนนรวมเป็น 50 ตรวจการจับคู่จาก `xmin`, ลำดับ `ctid`, UUID และประวัติของผู้ให้บริการบนฐานข้อมูลจริง รวมถึงปิดที่ 30 โหวตแล้วเปิดใหม่อีก 20 โหวต
+6. เมื่อซ้อมเสร็จและปิดทุกรอบแล้ว ล้างโหวตด้วย `npm run db:reset -- --confirm-rehearsal-reset` คำสั่งนี้ลบโหวตของกิจกรรมที่ใช้งานอยู่ ตรวจว่าทั้ง 5 รอบเป็นสถานะยังไม่เปิดและมีคะแนน 0 แล้วสร้าง QR ด้วย `npm run qr -- https://<event-domain>`
+
+## ขอบเขตการปิดตัวตน
+
+ขณะเปิดรอบ `question_user` เก็บสถานะกับเวลาของผู้โหวต และ `vote_point` เก็บคำตอบพร้อม UUID v4 ทั้งสองรายการบันทึกใน transaction เดียวกัน ผู้ที่ดูฐานข้อมูลระหว่างเปิดรอบสามารถเทียบ `xmin` และผู้ที่ดูคะแนนสดสามารถอนุมานจากคะแนนที่เปลี่ยนได้ ฝั่งแอปไม่บันทึก request body หรือคะแนน และรูปพนักงานส่งรวมในคำขอเดียว ตรวจการตั้งค่า logging ของผู้ให้บริการให้ไม่เก็บ SQL parameters, request body หรือรายละเอียดข้อผิดพลาดจาก SQL
+
+เมื่อปิดรอบ PostgreSQL รวมคะแนน ล้างพื้นที่ตารางคำตอบเดิม แล้วเขียนคำตอบจากคะแนนรวมใหม่ในลำดับสุ่มด้วย UUID ใหม่ใน transaction เดียว การอ่านแถวปัจจุบันจึงเชื่อมคำตอบกับผู้โหวตผ่าน `xmin` หรือลำดับการบันทึกเดิมไม่ได้ ผลคะแนนและเวลาโหวตยังคงอยู่ รวมถึงเมื่อเปิดรอบเดิมอีกครั้ง
+
+ข้อกำหนด R22 ในความหมายที่ว่าผู้ดูแลต้องเดาได้เท่าการสุ่มทุกกรณียังทำไม่ได้ ตัวอย่างเช่น ถ้ามีผู้โหวตสองคนและทั้งคู่ได้คนละหนึ่งคะแนน กติกาห้ามโหวตให้ตัวเองบอกได้ทันทีว่าใครโหวตให้ใคร หากมีสำเนาคะแนนก่อนเปิดรอบซ้ำ ก็สามารถใช้ส่วนต่างของคะแนนหลังปิดรอบซ้ำเพื่ออนุมานได้ การปิด History window จำกัดการย้อนดูผ่านบริการ Neon ส่วนการเข้าถึง WAL, สำเนาข้อมูล หรือผลคะแนนที่บันทึกไว้ต้องควบคุมที่ระบบปฏิบัติการและผู้ให้บริการ นัดตรวจ R22 กับผู้จัดก่อนใช้งานจริง
+
+กำหนดวันลบโหวตและรูปพนักงานกับเจ้าของงานก่อนเปิดใช้งาน ส่วนหมายเหตุท้ายฟอร์มรอข้อความฉบับเต็มจากผู้จัดงาน
+
+## ทดสอบ
+
+```powershell
+npm run typecheck
+npm run build
+docker compose exec -T postgres createdb -U postgres new_year_test
+$env:TEST_DATABASE_URL = 'postgresql://postgres:local_new_year@127.0.0.1:55432/new_year_test'
+$env:DATABASE_URL = $env:TEST_DATABASE_URL
+npm run db:setup
+npm run start -- --hostname 127.0.0.1 --port 3005
+```
+
+จากอีก terminal ตั้ง `TEST_DATABASE_URL` เป็นค่าเดียวกันและใช้ `npm run test:integration` ชุดทดสอบใช้ข้อมูลสมมติใน `new_year_test` ตรวจการยืนยันตัวตน โหวตซ้ำ rollback 50 โหวตพร้อมกัน ปิดแล้วเปิดใหม่ การเขียนคำตอบใหม่ 20 ครั้ง และการอัปโหลดรูปแบบ private ผ่าน API
