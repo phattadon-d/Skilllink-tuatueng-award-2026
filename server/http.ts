@@ -48,7 +48,8 @@ export const safeErrors: ErrorRequestHandler = (error: unknown, _req, res, next)
   const databaseCause = failure?.meta?.driverAdapterError?.cause;
   // Error messages may include connection details or query inputs.
   console.error("Awards API request failed", {
-    databaseConfigured: Boolean(process.env.DATABASE_URL?.trim()),
+    databaseConfigured: Boolean(process.env.DATABASE_URL?.trim() ||
+      (process.env.VERCEL === "1" && process.env.PG_CON_DATABASE_URL_POOLED?.trim())),
     code: diagnosticCode(failure?.code) ?? diagnosticCode(failure?.errorCode),
     databaseKind: diagnosticCode(databaseCause?.kind),
     databaseCode: diagnosticCode(databaseCause?.originalCode) ?? diagnosticCode(failure?.meta?.code),

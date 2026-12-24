@@ -5,7 +5,8 @@ const runtime = globalThis as typeof globalThis & { awardsDatabase?: PrismaClien
 
 export function database() {
   if (!runtime.awardsDatabase) {
-    const connectionString = process.env.DATABASE_URL;
+    const connectionString = (process.env.VERCEL === "1" ? process.env.PG_CON_DATABASE_URL_POOLED : undefined) ||
+      process.env.DATABASE_URL;
     if (!connectionString) throw new Error("DATABASE_URL is required");
     const adapter = new PrismaPg({
       connectionString,
