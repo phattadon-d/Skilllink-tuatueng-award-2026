@@ -42,7 +42,7 @@ npm ci
 npm run db:setup
 ```
 
-ตั้ง `SESSION_SECRET` และ `ORGANIZER_PASSWORD` ใน `.env` คำสั่ง `node -e "console.log(require('node:crypto').randomBytes(32).toString('hex'))"` สร้างค่าให้คัดลอกไปใช้ได้ รหัสผู้จัดงานเป็นรหัสร่วมสำหรับพนักงาน role `organizer` และต้องยาวอย่างน้อย 12 ตัวอักษร
+ตั้ง `SESSION_SECRET` และ `ORGANIZER_PASSWORD` ใน `.env` คำสั่ง `node -e "console.log(require('node:crypto').randomBytes(32).toString('hex'))"` สร้างค่าให้คัดลอกไปใช้ได้ รหัสผู้จัดงานเป็นรหัสร่วมสำหรับพนักงาน role `organizer` และต้องยาวอย่างน้อย 4 ตัวอักษร
 
 เตรียมรายชื่อจริงเป็น JSON และเก็บไฟล์ไว้นอก Git ใช้รหัสพนักงานเป็นข้อความเพื่อเก็บเลขศูนย์ที่ขึ้นต้น
 
@@ -65,6 +65,8 @@ QR เดียวเปิดหน้า `/` ให้พนักงานเ
 หน้า `/scores` แสดงคะแนนสดของรอบที่เปิดให้ทุกคนดูได้ รวมถึงชื่อและรูปของคนที่ได้คะแนน ผลรอบที่ปิดแล้วและหน้าจัดการรายชื่อยังต้องเข้าสู่ระบบ
 
 ## ขึ้นระบบจริง
+
+อ่าน [คู่มือติดตั้งบน Vercel](./DEPLOY-VERCEL.md) สำหรับขั้นตอนตั้งค่าโปรเจกต์ ฐานข้อมูล บัญชีผู้จัดการระบบ และ QR สำหรับใช้งานจริง
 
 1. สร้าง Neon PostgreSQL 18 ในสิงคโปร์ สำรองไฟล์รายชื่อ แล้วตั้ง History window เป็น 0 ก่อนสร้างข้อมูลโหวต ตรวจค่าที่บันทึกแล้วและลอง Time Travel จากช่วงก่อนปิดรอบระหว่างการซ้อม ตรวจด้วยว่าไม่มี snapshot, branch สำเนา, CDC หรือ log drain ที่เก็บข้อมูลระหว่างรอบ [Neon History window](https://neon.com/docs/postgres/backup-restore/history-window)
 2. สร้าง Vercel project แบบ Vite จากโฟลเดอร์หลัก ตั้ง Node.js 24 และยืนยันว่าแผนที่ใช้รองรับงานบริษัท React build อยู่ใน `dist` และ Express API ใช้ Vercel Function ใน `api/` บนโดเมนเดียวกัน `vercel.json` ตั้ง Function region เป็น Singapore (`sin1`) [Vite บน Vercel](https://vercel.com/docs/frameworks/frontend/vite) · [Vercel Function regions](https://vercel.com/docs/functions/configuring-functions/region)

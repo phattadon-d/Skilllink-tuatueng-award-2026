@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { ChevronRight, LockKeyhole, LogOut, Trophy, UserRound, Vote } from "lucide-react";
 import { fullName, roundOptionLabel, type Candidate, type EventState, type Person } from "../lib/contracts";
-import { siteName, siteSubtitle } from "../lib/branding";
+import { siteBrand, siteName, siteSubtitle } from "../lib/branding";
 import { ApiError, post, request } from "./api";
 import { Organizer } from "./organizer";
 import { BrowserVoting } from "./browser-voting";
@@ -163,10 +163,8 @@ export function Awards({ view }: { view: View }) {
   return <>
     <header className="topbar"><div className="topbar-inner">
       <a className="brand" href="/" aria-label={siteName}>
-        <span className="brand-mark">
-          <img src="/skilllink-logo.png" alt="" width={606} height={488} />
-        </span>
-        <strong>{siteSubtitle}</strong>
+        <img className="brand-mark" src="/skilllink-mark.webp" alt="" width={288} height={166} />
+        <span className="brand-name"><strong>{siteBrand}</strong><span>{siteSubtitle}</span></span>
       </a>
       <nav aria-label="เมนูหลัก">
         <a href="/" aria-current={view === "vote" ? "page" : undefined}><Vote size={17} /> โหวต</a>
